@@ -109,9 +109,11 @@ alter table public.messages enable row level security;
 alter table public.activity_log enable row level security;
 
 -- البروفايلات: كل عضو يشوف بروفاته، والأدمن يشوف الكل
+drop policy if exists "profiles_select_own_or_admin" on public.profiles;
 create policy "profiles_select_own_or_admin" on public.profiles
   for select using (id = auth.uid() or public.is_admin());
 -- الطرفين بس يشوفوا رقم بعض بعد موافقة الإدارة على طلب التواصل
+drop policy if exists "profiles_select_counterpart_approved" on public.profiles;
 create policy "profiles_select_counterpart_approved" on public.profiles
   for select using (
     exists (select 1 from public.contact_requests r
@@ -119,15 +121,19 @@ create policy "profiles_select_counterpart_approved" on public.profiles
               and ((r.buyer_id = auth.uid() and r.seller_id = profiles.id)
                 or (r.seller_id = auth.uid() and r.buyer_id = profiles.id)))
   );
+drop policy if exists "profiles_update_own" on public.profiles;
 create policy "profiles_update_own" on public.profiles
   for update using (id = auth.uid() and is_banned = false)
   with check (id = auth.uid() and is_admin = (select p.is_admin from public.profiles p where p.id = auth.uid()));
+drop policy if exists "profiles_admin_update" on public.profiles;
 create policy "profiles_admin_update" on public.profiles
   for update using (public.is_admin());
 
 -- الإعلانات: المنشور والمعتمد يشوفه الكل، وصاحب الإعلان والأدمن يشوفوا كل حاجة
+drop policy if exists "listings_select" on public.listings;
 create policy "listings_select" on public.listings
   for select using (status = 'approved' or user_id = auth.uid() or public.is_admin());
+drop policy if exists "listings_insert_own" on public.listings;
 create policy "listings_insert_own" on public.listings
   for insert with check (
     user_id = auth.uid() and status = 'pending'
@@ -135,15 +141,19 @@ create policy "listings_insert_own" on public.listings
                 and p.is_banned = false and p.phone is not null and p.birth_date is not null
                 and p.terms_version is not null)
   );
+drop policy if exists "listings_update_own" on public.listings;
 create policy "listings_update_own" on public.listings
   for update using (user_id = auth.uid() and status in ('pending', 'approved'))
   with check (user_id = auth.uid() and status = 'pending');
+drop policy if exists "listings_admin_all" on public.listings;
 create policy "listings_admin_all" on public.listings
   for all using (public.is_admin()) with check (public.is_admin());
 
 -- طلبات التواصل: المشتري والبائع فقط
+drop policy if exists "requests_select" on public.contact_requests;
 create policy "requests_select" on public.contact_requests
   for select using (buyer_id = auth.uid() or seller_id = auth.uid() or public.is_admin());
+drop policy if exists "requests_insert_buyer" on public.contact_requests;
 create policy "requests_insert_buyer" on public.contact_requests
   for insert with check (
     buyer_id = auth.uid() and status = 'pending'
@@ -151,16 +161,19 @@ create policy "requests_insert_buyer" on public.contact_requests
     and exists (select 1 from public.listings l where l.id = listing_id
                 and l.status = 'approved' and l.user_id = seller_id)
   );
+drop policy if exists "requests_admin_update" on public.contact_requests;
 create policy "requests_admin_update" on public.contact_requests
   for update using (public.is_admin());
 
 -- الرسايل: الطرفين بس، ولازم الطلب يكون متوافق عليه من الإدارة
+drop policy if exists "messages_select" on public.messages;
 create policy "messages_select" on public.messages
   for select using (
     exists (select 1 from public.contact_requests r where r.id = request_id
             and (r.buyer_id = auth.uid() or r.seller_id = auth.uid()))
     or public.is_admin()
   );
+drop policy if exists "messages_insert" on public.messages;
 create policy "messages_insert" on public.messages
   for insert with check (
     sender_id = auth.uid()
@@ -170,8 +183,10 @@ create policy "messages_insert" on public.messages
   );
 
 -- سجل النشاط: العضو يضيف ويشوف نشاطه، والأدمن يشوف الكل
+drop policy if exists "activity_insert_own" on public.activity_log;
 create policy "activity_insert_own" on public.activity_log
   for insert with check (user_id = auth.uid());
+drop policy if exists "activity_select" on public.activity_log;
 create policy "activity_select" on public.activity_log
   for select using (user_id = auth.uid() or public.is_admin());
 
@@ -190,13 +205,16 @@ create or replace view public.approved_contacts with (security_invoker = true) a
 -- وبعدين شغّل السياسات دي:
 insert into storage.buckets (id, name, public) values ('listings', 'listings', true)
   on conflict (id) do nothing;
+drop policy if exists "listings_images_read" on storage.objects;
 create policy "listings_images_read" on storage.objects
   for select using (bucket_id = 'listings');
+drop policy if exists "listings_images_upload" on storage.objects;
 create policy "listings_images_upload" on storage.objects
   for insert with check (
     bucket_id = 'listings' and auth.uid() is not null
     and (storage.foldername(name))[1] = auth.uid()::text
   );
+drop policy if exists "listings_images_delete_own" on storage.objects;
 create policy "listings_images_delete_own" on storage.objects
   for delete using (
     bucket_id = 'listings' and (storage.foldername(name))[1] = auth.uid()::text
