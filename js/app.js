@@ -54,6 +54,19 @@
 
   // ===== تنقل الصفحات =====
   const PAGES = ["home", "new", "mine", "requests", "profile", "admin", "detail", "terms"];
+  function visitorId() {
+    try {
+      let v = localStorage.getItem("kw_vid");
+      if (!v) { v = crypto.randomUUID(); localStorage.setItem("kw_vid", v); }
+      return v;
+    } catch (e) { return "anon"; }
+  }
+  function trackVisit(path) {
+    sb.from("site_visits").insert({
+      visitor_id: visitorId(), path, user_id: state.user?.id || null
+    }).then(() => {}, () => {});
+  }
+
   function showPage(name) {
     if (name === "new" && !state.user) return openLogin();
     if (["new", "mine", "requests", "profile"].includes(name) && !state.user) return openLogin();
@@ -61,6 +74,7 @@
     PAGES.forEach((p) => $("#page-" + p)?.classList.toggle("hidden", p !== name));
     $$(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.page === name));
     closeSidebar();
+    trackVisit(name);
     window.scrollTo({ top: 0, behavior: "smooth" });
     if (name === "home") loadListings();
     if (name === "mine") loadMine();
@@ -347,8 +361,13 @@
     const mapLink = l.lat != null
       ? `<a class="btn ghost" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${l.lat},${l.lng}">افتح في خرائط جوجل</a>`
       : "";
+    const shareBtn = `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(waShare)}">شارك على واتساب</a>`;
     const gallery = (l.images || []).map((u) => `<img src="${esc(u)}" alt="" />`).join("");
     const isMine = state.user && state.user.id === l.user_id;
+    const shareUrl = location.origin + location.pathname + "#listing=" + l.id;
+    const waShare = "https://wa.me/?text=" + encodeURIComponent(l.title + " - " + fmtPrice(l.price) + "\n" + shareUrl);
+    document.title = l.title + " | روبابيكيا";
+    sb.rpc("increment_listing_view", { lid: l.id }).then(() => {}, () => {});
 
     let contactBtn = "";
     if (!state.user) contactBtn = `<button class="btn" id="needLogin">سجل دخول عشان تتواصل</button>`;
@@ -366,8 +385,8 @@
         <span>${fmtDate(l.created_at)}</span>
       </div>
       <p style="white-space:pre-wrap">${esc(l.description || "")}</p>
-      <p class="hint">البايع: ${esc(seller?.full_name || "عضو")}</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${contactBtn}${mapLink}
+      <p class="hint">البايع: ${esc(seller?.full_name || "عضو")} · المشاهدات: ${(l.views || 0) + 1}</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${contactBtn}${mapLink}${shareBtn}
         <button class="btn ghost" data-back>رجوع</button>
       </div>
       <p class="ok" id="contactOk"></p>
@@ -556,6 +575,37 @@
   async function loadAdmin() {
     if (!state.profile?.is_admin) return;
 
+    const { data: st, error: stErr } = await sb.rpc("admin_stats");
+    if (stErr) {
+      $("#adminStats").textContent = "تعذّر تحميل الإحصائيات: " + stErr.message;
+    } else {
+      const card = (t, v) => `<div class="stat"><div class="stat-v">${v}</div><div class="stat-t">${t}</div></div>`;
+      const maxV = Math.max(1, ...(st.daily || []).map((d) => d.visitors));
+      $("#adminStats").innerHTML = `
+        <div class="stats-grid">
+          ${card("أعضاء كلي", st.users_total)}
+          ${card("أعضاء جدد (7 أيام)", st.users_7d)}
+          ${card("زوار اليوم", st.visits_today)}
+          ${card("زوار (7 أيام)", st.visits_7d)}
+          ${card("إعلانات بانتظار", st.listings_pending)}
+          ${card("إعلانات منشورة", st.listings_approved)}
+          ${card("طلبات تواصل بانتظار", st.requests_pending)}
+          ${card("مشاهدات الإعلانات", st.views_total)}
+        </div>
+        <h3>الزوار آخر 14 يوم</h3>
+        <div class="bars">${(st.daily || []).map((d) => `
+          <div class="bar-col" title="${esc(d.day)}: ${d.visitors}">
+            <div class="bar" style="height:${Math.round((d.visitors / maxV) * 100)}%"></div>
+            <small>${esc(d.day.slice(5))}</small>
+          </div>`).join("")}</div>
+        <h3>أكتر الإعلانات مشاهدة</h3>
+        ${(st.top_listings || []).length ? `<table><tbody>${st.top_listings.map((t) =>
+          `<tr><td>${esc(t.title)}</td><td>${t.views}</td></tr>`).join("")}</tbody></table>` : `<p class="hint">مفيش بيانات لسه.</p>`}
+        <h3>الإعلانات حسب الفئة</h3>
+        ${(st.categories || []).length ? `<table><tbody>${st.categories.map((c) =>
+          `<tr><td>${esc(c.category)}</td><td>${c.n}</td></tr>`).join("")}</tbody></table>` : `<p class="hint">مفيش إعلانات منشورة لسه.</p>`}`;
+    }
+
     const { data: pend } = await sb.from("listings").select("*").eq("status", "pending").order("created_at");
     $("#adminPending").innerHTML = (pend || []).length ? (pend || []).map((l) => `
       <div class="panel" style="box-shadow:none;border:1px solid var(--border)">
@@ -639,6 +689,8 @@
       if (event === "SIGNED_IN" && state.user && !was) await afterLogin();
     });
     showPage("home");
+    const m = location.hash.match(/#listing=([0-9a-f-]{36})/i);
+    if (m) openDetail(m[1]);
   }
 
   init();
