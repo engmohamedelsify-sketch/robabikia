@@ -42,15 +42,15 @@
    ```
 
 ### 4. الاستضافة على GitHub Pages
-1. أنشئ repository جديد اسمه `khod-wahat` (Public).
+1. أنشئ repository جديد اسمه `robabikia` (Public).
 2. ارفع الملفات كلها (ماعدا `schema.sql` لو حابب).
 3. **Settings ← Pages ← Deploy from branch ← main / root**.
-4. الرابط هيبقى `https://<username>.github.io/khod-wahat/`.
+4. الرابط هيبقى `https://<username>.github.io/robabikia/`.
 
 ### 5. الأندرويد (APK مباشر)
 1. ضيف أيقونات `assets/icon-192.png` و`assets/icon-512.png`.
 2. ثبّت Bubblewrap: `npm i -g @bubblewrap/cli`
-3. `bubblewrap init --manifest=https://<username>.github.io/khod-wahat/manifest.json`
+3. `bubblewrap init --manifest=https://<username>.github.io/robabikia/manifest.json`
 4. `bubblewrap build` ← هيطلع `app-release-signed.apk`.
 5. ارفعه على GitHub Releases أو أي مكان مجاني، وشاركه مع المستخدمين.
 
