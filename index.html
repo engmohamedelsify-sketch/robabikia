@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>خد وهات | بيع، شراء، وتبادل</title>
+  <meta name="description" content="سوق خد وهات لبيع وشراء أي حاجة جديدة أو مستعملة في الإسكندرية" />
+  <link rel="icon" href="assets/icon-192.png" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#1f3a8a" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <path d="M18 24h28l4 30H14z" fill="none" stroke="#1f3a8a" stroke-width="4" stroke-linejoin="round"/>
+        <path d="M25 24v-6a7 7 0 0 1 14 0v6" fill="none" stroke="#1f3a8a" stroke-width="4"/>
+        <path d="M16 36c4-8 14-10 22-6" fill="none" stroke="#1f3a8a" stroke-width="3.5" stroke-linecap="round"/>
+        <path d="M48 40c-4 8-14 10-22 6" fill="none" stroke="#f97316" stroke-width="3.5" stroke-linecap="round"/>
+      </svg>
+      <div>خد وهات<small>بيع، شراء، وتبادل</small></div>
+    </div>
+    <div class="top-actions">
+      <button class="btn orange hidden" id="btnNew">+ أضف إعلان</button>
+      <button class="btn" id="btnLogin">دخول بحساب Google</button>
+      <button class="btn ghost hidden" id="btnLogout">خروج</button>
+    </div>
+  </header>
+
+  <!-- القائمة الجانبية العائمة -->
+  <button class="menu-toggle" id="menuToggle" aria-label="القائمة">☰</button>
+  <div class="backdrop" id="backdrop"></div>
+  <aside class="sidebar" id="sidebar">
+    <button class="close-sidebar" id="closeSidebar" aria-label="إغلاق">✕</button>
+    <h3>الصفحات</h3>
+    <button class="nav-item active" data-page="home">الرئيسية والإعلانات</button>
+    <button class="nav-item" data-page="new">أضف إعلان</button>
+    <button class="nav-item" data-page="mine">إعلاناتي</button>
+    <button class="nav-item" data-page="requests">طلبات التواصل والرسايل</button>
+    <button class="nav-item" data-page="profile">بروفايلي</button>
+    <button class="nav-item hidden" data-page="admin" id="navAdmin">لوحة الإدارة</button>
+    <button class="nav-item" data-page="terms">شروط الاستخدام</button>
+
+    <h3>الفئات</h3>
+    <div id="catList"></div>
+
+    <h3>الفرز</h3>
+    <select id="sortSelect">
+      <option value="newest">الأحدث</option>
+      <option value="oldest">الأقدم</option>
+      <option value="price_asc">السعر: من الأقل للأعلى</option>
+      <option value="price_desc">السعر: من الأعلى للأقل</option>
+      <option value="distance">الأقرب ليا</option>
+    </select>
+    <p class="hint" id="geoHint">الفرز بالأقرب محتاج تسمح بالموقع من المتصفح.</p>
+  </aside>
+
+  <main>
+    <!-- الصفحة الرئيسية -->
+    <section id="page-home">
+      <div class="hero">
+        <img src="assets/logo-full.png" alt="خد وهات - بيع، شراء، وتبادل - الإسكندرية" />
+      </div>
+      <div class="toolbar">
+        <input class="search" id="searchInput" type="text" placeholder="ابحث عن أي حاجة..." />
+      </div>
+      <div class="grid" id="listingGrid"></div>
+      <p class="hint" id="emptyMsg"></p>
+    </section>
+
+    <!-- أضف إعلان -->
+    <section id="page-new" class="hidden">
+      <div class="panel">
+        <h2>أضف إعلان جديد</h2>
+        <p class="hint">الإعلان هيتنشر بعد مراجعة وموافقة إدارة الموقع.</p>
+        <form id="listingForm">
+          <label>عنوان الإعلان</label>
+          <input type="text" name="title" required minlength="3" maxlength="120" />
+          <div class="form-row">
+            <div>
+              <label>الفئة</label>
+              <select name="category" id="categorySelect" required></select>
+            </div>
+            <div>
+              <label>الحالة</label>
+              <div class="radio-line">
+                <label><input type="radio" name="condition" value="new" checked /> جديد</label>
+                <label><input type="radio" name="condition" value="used" /> مستعمل</label>
+              </div>
+            </div>
+          </div>
+          <div class="form-row">
+            <div>
+              <label>السعر (جنيه)</label>
+              <input type="number" name="price" min="0" step="1" required />
+            </div>
+            <div>
+              <label>المنطقة في الإسكندرية</label>
+              <input type="text" name="area" required maxlength="80" placeholder="مثلاً: سموحة، المنتزه..." />
+            </div>
+          </div>
+          <label>الوصف</label>
+          <textarea name="description" maxlength="3000" placeholder="اكتب تفاصيل الحاجة وحالتها..."></textarea>
+          <label>الصور (لحد <span id="maxImgs"></span> صور)</label>
+          <input type="file" name="images" id="imagesInput" accept="image/*" multiple />
+          <p class="hint">
+            تقدر تحدد موقعك على الخريطة بالضغط على "استخدم موقعي"، ولو مش عايز ده ممكن تتخطاه.
+          </p>
+          <button type="button" class="btn ghost" id="useLocation">استخدم موقعي الحالي</button>
+          <span class="hint" id="locStatus"></span>
+          <p class="error" id="listingError"></p>
+          <p class="ok" id="listingOk"></p>
+          <div style="margin-top:14px">
+            <button class="btn orange" type="submit" id="listingSubmit">إرسال للمراجعة</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- إعلاناتي -->
+    <section id="page-mine" class="hidden">
+      <div class="panel">
+        <h2>إعلاناتي</h2>
+        <div id="myListings"></div>
+      </div>
+    </section>
+
+    <!-- الطلبات والرسايل -->
+    <section id="page-requests" class="hidden">
+      <div class="panel">
+        <h2>طلبات التواصل</h2>
+        <p class="hint">الرسايل بتتفتح بعد موافقة إدارة الموقع على الطلب.</p>
+        <div id="requestList"></div>
+      </div>
+      <div class="panel hidden" id="chatPanel">
+        <h2 id="chatTitle">المحادثة</h2>
+        <div class="chat" id="chatBox"></div>
+        <form id="chatForm" style="margin-top:10px; display:flex; gap:8px;">
+          <input type="text" id="chatInput" maxlength="1000" placeholder="اكتب رسالة..." />
+          <button class="btn" type="submit">إرسال</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- البروفايل -->
+    <section id="page-profile" class="hidden">
+      <div class="panel">
+        <h2>بروفايلي</h2>
+        <form id="profileForm">
+          <label>الاسم</label>
+          <input type="text" name="full_name" required maxlength="80" />
+          <label>البريد الإلكتروني</label>
+          <input type="email" name="email" disabled />
+          <div class="form-row">
+            <div>
+              <label>رقم الموبايل (واتس)</label>
+              <input type="tel" name="phone" required pattern="^(\+20|0)?1[0125][0-9]{8}$" placeholder="01xxxxxxxxx" />
+            </div>
+            <div>
+              <label>تاريخ الميلاد</label>
+              <input type="date" name="birth_date" required />
+            </div>
+          </div>
+          <p class="hint" id="ageHint"></p>
+          <p class="error" id="profileError"></p>
+          <p class="ok" id="profileOk"></p>
+          <button class="btn" type="submit">حفظ</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- الإدارة -->
+    <section id="page-admin" class="hidden">
+      <div class="panel">
+        <h2>الإعلانات بانتظار المراجعة</h2>
+        <div id="adminPending"></div>
+      </div>
+      <div class="panel">
+        <h2>طلبات التواصل</h2>
+        <div id="adminRequests"></div>
+      </div>
+      <div class="panel">
+        <h2>الأعضاء</h2>
+        <div id="adminUsers"></div>
+      </div>
+      <div class="panel">
+        <h2>سجل النشاط</h2>
+        <div id="adminLog"></div>
+      </div>
+    </section>
+
+    <!-- تفاصيل إعلان -->
+    <section id="page-detail" class="hidden">
+      <div class="panel" id="detailBox"></div>
+    </section>
+
+    <!-- شروط الاستخدام -->
+    <section id="page-terms" class="hidden">
+      <div class="panel">
+        <h2>شروط الاستخدام</h2>
+        <div id="termsBody"></div>
+      </div>
+    </section>
+
+    <div class="footer">
+      خد وهات © <span id="year"></span> · <a href="#" data-page="terms">شروط الاستخدام</a>
+    </div>
+  </main>
+
+  <!-- مودال الموافقة على الشروط -->
+  <div class="modal-bg" id="termsModal">
+    <div class="modal">
+      <h2>قبل ما تكمل</h2>
+      <p>اقرأ شروط الاستخدام ووافق عليها عشان تقدر تنشر إعلانات أو تتواصل مع الأعضاء.</p>
+      <div class="terms-text" id="termsModalBody"></div>
+      <div class="actions">
+        <button class="btn ghost" id="termsDecline">مش موافق</button>
+        <button class="btn" id="termsAccept">أوافق على الشروط</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- مودال تفاصيل بعد التسجيل (الاسم، الموبايل، تاريخ الميلاد) -->
+  <div class="modal-bg" id="onboardModal">
+    <div class="modal">
+      <h2>أكمل بياناتك</h2>
+      <p>محتاجين بياناتك دي عشان التواصل وإن العمر يتحسب صح. البيانات دي مش بتظهر للناس غير بعد موافقة الإدارة على التواصل.</p>
+      <form id="onboardForm">
+        <label>الاسم</label>
+        <input type="text" name="full_name" required maxlength="80" />
+        <label>رقم الموبايل (واتس)</label>
+        <input type="tel" name="phone" required pattern="^(\+20|0)?1[0125][0-9]{8}$" placeholder="01xxxxxxxxx" />
+        <label>تاريخ الميلاد</label>
+        <input type="date" name="birth_date" required />
+        <p class="error" id="onboardError"></p>
+        <div class="actions">
+          <button class="btn" type="submit">حفظ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
