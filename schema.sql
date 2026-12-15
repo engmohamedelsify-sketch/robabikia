@@ -1,4 +1,4 @@
--- خد وهات: قاعدة بيانات Supabase
+-- روبابيكيا: قاعدة بيانات Supabase
 -- شغّل الملف ده مرة واحدة في SQL Editor بتاع مشروع Supabase
 
 create extension if not exists "pgcrypto";

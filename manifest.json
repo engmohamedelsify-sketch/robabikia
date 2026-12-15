@@ -1,6 +1,6 @@
 {
-  "name": "خد وهات - بيع، شراء، وتبادل",
-  "short_name": "خد وهات",
+  "name": "روبابيكيا - بيع، شراء، وتبادل",
+  "short_name": "روبابيكيا",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
